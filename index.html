@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+
+<title>台语翻译</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #f7f6f2;
+  color: #222;
+  font-family:
+    -apple-system,
+    BlinkMacSystemFont,
+    "PingFang SC",
+    "Helvetica Neue",
+    sans-serif;
+}
+
+.app {
+  max-width: 520px;
+  min-height: 100vh;
+  margin: auto;
+  padding: 28px 20px 36px;
+}
+
+.header {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.header h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 650;
+}
+
+.header p {
+  margin: 7px 0 0;
+  color: #999;
+  font-size: 14px;
+}
+
+.direction {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-bottom: 28px;
+}
+
+.lang {
+  appearance: none;
+  border: 1px solid #e4e1db;
+  background: white;
+  border-radius: 13px;
+  padding: 11px 15px;
+  font-size: 15px;
+  color: #333;
+}
+
+.swap {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: #222;
+  color: white;
+  font-size: 19px;
+}
+
+.record-area {
+  text-align: center;
+  margin: 32px 0 28px;
+}
+
+.record {
+  width: 118px;
+  height: 118px;
+  border: 0;
+  border-radius: 50%;
+  background: #222;
+  color: white;
+  font-size: 42px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.13);
+}
+
+.record.recording {
+  background: #b83f3f;
+}
+
+.record-label {
+  margin-top: 15px;
+  color: #777;
+  font-size: 15px;
+}
+
+.card {
+  background: white;
+  border-radius: 20px;
+  padding: 18px;
+  margin-top: 15px;
+  box-shadow: 0 4px 22px rgba(0,0,0,.045);
+}
+
+.card-title {
+  color: #999;
+  font-size: 13px;
+  margin-bottom: 9px;
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  min-height: 92px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: #222;
+  font-size: 18px;
+  line-height: 1.65;
+}
+
+.result {
+  min-height: 86px;
+  font-size: 21px;
+  line-height: 1.65;
+}
+
+.buttons {
+  display: flex;
+  gap: 9px;
+  margin-top: 14px;
+}
+
+.button {
+  flex: 1;
+  border-radius: 13px;
+  padding: 13px 8px;
+  border: 1px solid #ddd;
+  background: white;
+  font-size: 15px;
+}
+
+.button.main {
+  background: #222;
+  color: white;
+  border-color: #222;
+}
+
+.status {
+  text-align: center;
+  color: #999;
+  font-size: 13px;
+  margin-top: 17px;
+}
+
+.dictionary {
+  display: block;
+  text-align: center;
+  margin-top: 20px;
+  color: #999;
+  font-size: 13px;
+  text-decoration: none;
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+  <div class="header">
+    <h1>台语翻译</h1>
+    <p>闽南语 ↔ 普通话</p>
+  </div>
+
+  <div class="direction">
+
+    <select id="from" class="lang">
+      <option value="nan">闽南语</option>
+      <option value="zh">普通话</option>
+    </select>
+
+    <button class="swap" onclick="swapLanguage()">⇄</button>
+
+    <select id="to" class="lang">
+      <option value="zh">普通话</option>
+      <option value="nan">闽南语</option>
+    </select>
+
+  </div>
+
+  <div class="record-area">
+
+    <button
+      id="recordButton"
+      class="record"
+      onclick="toggleRecording()">
+      🎙️
+    </button>
+
+    <div id="recordLabel" class="record-label">
+      点一下开始录音
+    </div>
+
+  </div>
+
+  <div class="card">
+
+    <div class="card-title">
+      你说的
+    </div>
+
+    <textarea
+      id="inputText"
+      placeholder="录音后会显示在这里……"></textarea>
+
+  </div>
+
+  <div class="card">
+
+    <div class="card-title">
+      翻译结果
+    </div>
+
+    <div id="result" class="result">
+      翻译结果会显示在这里
+    </div>
+
+    <div class="buttons">
+
+      <button
+        class="button main"
+        onclick="translateText()">
+        翻译
+      </button>
+
+      <button
+        class="button"
+        onclick="speakResult()">
+        🔊 播放
+      </button>
+
+    </div>
+
+  </div>
+
+  <div id="status" class="status">
+    准备好了
+  </div>
+
+  <a
+    class="dictionary"
+    href="https://sutian.moe.edu.tw/zh-hant/"
+    target="_blank">
+    教育部臺灣台語常用詞辭典
+  </a>
+
+</div>
+
+<script>
+
+let recorder = null;
+let chunks = [];
+let isRecording = false;
+
+function swapLanguage() {
+
+  const from = document.getElementById("from");
+  const to = document.getElementById("to");
+
+  const old = from.value;
+
+  from.value = to.value;
+  to.value = old;
+}
+
+async function toggleRecording() {
+
+  if (isRecording) {
+    stopRecording();
+  } else {
+    await startRecording();
+  }
+}
+
+async function startRecording() {
+
+  if (!navigator.mediaDevices ||
+      !navigator.mediaDevices.getUserMedia) {
+
+    alert("当前浏览器不支持麦克风。请使用 Safari。");
+    return;
+  }
+
+  try {
+
+    const stream =
+      await navigator.mediaDevices.getUserMedia({
+        audio: true
+      });
+
+    chunks = [];
+
+    let options = {};
+
+    if (MediaRecorder.isTypeSupported("audio/mp4")) {
+      options.mimeType = "audio/mp4";
+    } else if (MediaRecorder.isTypeSupported("audio/webm")) {
+      options.mimeType = "audio/webm";
+    }
+
+    recorder = new MediaRecorder(stream, options);
+
+    recorder.ondataavailable = event => {
+
+      if (event.data && event.data.size > 0) {
+        chunks.push(event.data);
+      }
+
+    };
+
+    recorder.onstop = async () => {
+
+      stream.getTracks().forEach(track => track.stop());
+
+      const type =
+        recorder.mimeType ||
+        "audio/mp4";
+
+      const audio =
+        new Blob(chunks, { type });
+
+      await sendAudio(audio);
+    };
+
+    recorder.start();
+
+    isRecording = true;
+
+    const button =
+      document.getElementById("recordButton");
+
+    button.classList.add("recording");
+    button.innerText = "⏹️";
+
+    document.getElementById("recordLabel").innerText =
+      "正在录音，再点一下停止";
+
+    document.getElementById("status").innerText =
+      "正在录音……";
+
+  } catch (error) {
+
+    alert(
+      "无法使用麦克风。\n\n请在 Safari 设置中允许这个网页使用麦克风。"
+    );
+
+  }
+}
+
+function stopRecording() {
+
+  if (!recorder || !isRecording) {
+    return;
+  }
+
+  recorder.stop();
+
+  isRecording = false;
+
+  const button =
+    document.getElementById("recordButton");
+
+  button.classList.remove("recording");
+  button.innerText = "🎙️";
+
+  document.getElementById("recordLabel").innerText =
+    "正在识别……";
+
+  document.getElementById("status").innerText =
+    "正在识别和翻译……";
+}
+
+async function sendAudio(audio) {
+
+  try {
+
+    const form = new FormData();
+
+    form.append(
+      "audio",
+      audio,
+      "recording"
+    );
+
+    form.append(
+      "from",
+      document.getElementById("from").value
+    );
+
+    form.append(
+      "to",
+      document.getElementById("to").value
+    );
+
+    const response =
+      await fetch(
+        "/api/translate",
+        {
+          method: "POST",
+          body: form
+        }
+      );
+
+    const data =
+      await response.json();
+
+    if (!response.ok || data.error) {
+      throw new Error(
+        data.error || "翻译失败"
+      );
+    }
+
+    document.getElementById("inputText").value =
+      data.transcript || "";
+
+    document.getElementById("result").innerText =
+      data.translation || "";
+
+    document.getElementById("status").innerText =
+      "完成";
+
+    document.getElementById("recordLabel").innerText =
+      "点一下开始录音";
+
+  } catch (error) {
+
+    console.error(error);
+
+    document.getElementById("status").innerText =
+      "翻译失败";
+
+    document.getElementById("recordLabel").innerText =
+      "点一下开始录音";
+
+    alert(error.message);
+
+  }
+}
+
+async function translateText() {
+
+  const text =
+    document
+      .getElementById("inputText")
+      .value
+      .trim();
+
+  if (!text) {
+    alert("请先录音或输入文字。");
+    return;
+  }
+
+  document.getElementById("status").innerText =
+    "正在翻译……";
+
+  try {
+
+    const response =
+      await fetch(
+        "/api/translate",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            text,
+            from:
+              document.getElementById("from").value,
+            to:
+              document.getElementById("to").value
+          })
+        }
+      );
+
+    const data =
+      await response.json();
+
+    if (!response.ok || data.error) {
+      throw new Error(
+        data.error || "翻译失败"
+      );
+    }
+
+    document.getElementById("result").innerText =
+      data.translation || "";
+
+    document.getElementById("status").innerText =
+      "完成";
+
+  } catch (error) {
+
+    alert(error.message);
+
+    document.getElementById("status").innerText =
+      "翻译失败";
+  }
+}
+
+function speakResult() {
+
+  const text =
+    document.getElementById("result").innerText;
+
+  if (!text ||
+      text === "翻译结果会显示在这里") {
+    return;
+  }
+
+  const to =
+    document.getElementById("to").value;
+
+  const speech =
+    new SpeechSynthesisUtterance(text);
+
+  speech.lang =
+    to === "zh"
+      ? "zh-CN"
+      : "zh-TW";
+
+  speech.rate = 0.9;
+
+  speechSynthesis.cancel();
+  speechSynthesis.speak(speech);
+}
+
+</script>
+
+</body>
+</html>
